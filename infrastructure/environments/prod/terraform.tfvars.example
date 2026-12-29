@@ -1,0 +1,9 @@
+aws_region            = "ap-southeast-1"
+project_name          = "a-blessed-beginning"
+environment           = "prod"
+domain_name           = "" # Set to your domain e.g. "ablessedbeginning.com" when ready
+enable_www_redirect   = true
+cloudfront_price_class = "PriceClass_200"
+github_repository     = "your-org/constantine-baptism-website"
+tfstate_bucket_name   = "a-blessed-beginning-tfstate-123456789012"
+alert_email           = "" # Set your email for backup & budget alerts

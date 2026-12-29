@@ -1,0 +1,23 @@
+# Dependencies & build outputs
+node_modules/
+frontend/.next/
+frontend/out/
+backend/dist/
+*.zip
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Terraform state & local overrides
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!terraform.tfvars.example
+tfplan
+
+# OS & editor
+.DS_Store
+Thumbs.db

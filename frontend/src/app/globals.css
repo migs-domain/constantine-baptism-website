@@ -1,0 +1,26 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-ivory: #FDFCF9;
+  --text-charcoal: #1F1D1A;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--bg-ivory);
+  color: var(--text-charcoal);
+  -webkit-font-smoothing: antialiased;
+}
+
+.luxury-card {
+  @apply bg-white/90 backdrop-blur-sm border border-champagne-300/60 rounded-2xl shadow-sm;
+}
+
+.gold-divider {
+  @apply h-px w-24 bg-gradient-to-r from-transparent via-champagne-500 to-transparent mx-auto;
+}

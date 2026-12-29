@@ -1,0 +1,99 @@
+name: Backend Build & Deploy
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend.yml"
+  push:
+    branches:
+      - master
+    paths:
+      - "backend/**"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: ap-southeast-1
+  NODE_VERSION: "22"
+
+jobs:
+  test-and-package:
+    name: Lint, Test & Bundle Lambdas
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run Unit & Security Tests
+        run: npm test
+
+      - name: Bundle Lambda Functions
+        run: npm run build
+
+      - name: Zip Lambda Packages
+        run: |
+          for svc in rsvp guestbook media admin; do
+            (cd "dist/$svc" && zip -r "../${svc}.zip" index.js)
+          done
+
+      - name: Upload Lambda Zips
+        uses: actions/upload-artifact@v4
+        with:
+          name: lambda-zips
+          path: backend/dist/*.zip
+
+  deploy-prod:
+    name: Deploy Lambda Services
+    needs: test-and-package
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Download Lambda Zips
+        uses: actions/download-artifact@v4
+        with:
+          name: lambda-zips
+          path: lambda-zips
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_APP_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Update Lambda Function Code
+        run: |
+          for svc in rsvp guestbook media admin; do
+            aws lambda update-function-code \
+              --function-name "a-blessed-beginning-prod-${svc}" \
+              --zip-file "fileb://lambda-zips/${svc}.zip"
+          done
+
+      - name: API Smoke Test
+        run: |
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${{ vars.NEXT_PUBLIC_API_BASE_URL }}/guestbook")
+          echo "GET /guestbook status: $STATUS"
+          test "$STATUS" -eq 200
+          ADMIN_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${{ vars.NEXT_PUBLIC_API_BASE_URL }}/admin/rsvps")
+          echo "Unauthenticated GET /admin/rsvps status: $ADMIN_STATUS"
+          test "$ADMIN_STATUS" -eq 401
